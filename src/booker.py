@@ -60,6 +60,10 @@ def load_selectors(path: Path = SELECTORS_PATH) -> dict:
 
 
 class Booker:
+    # 극장 칩이 이 시간 안에 안 뜨면 예매 페이지를 다시 연다. 멈춘 로딩은
+    # 기다려도 안 풀리고, 정상일 때는 몇 초면 뜬다.
+    THEATER_RELOAD_SEC = 25.0
+
     def __init__(self, driver, cfg, notifier, selectors: dict | None = None, dry_run: bool = False):
         self.driver = driver
         self.cfg = cfg
@@ -206,27 +210,44 @@ class Booker:
     def open_showtime(self, showtime) -> None:
         """예매 페이지에서 대상 회차 화면까지 들어간다."""
         self._check_deadline("회차 진입")
-        self.driver.get(self.sel["booking_page"])
-        time.sleep(2.0)
-        self._wait_queue()
-
         # 극장 칩도 날짜/회차/인원 버튼과 같은 지연을 겪는다. 예매 페이지가
-        # '잠시만 기다려 주세요'에 15초 넘게 머물러 칩이 안 뜬 채로 실패한 적이
-        # 있다. 같은 상한(render_timeout_sec)까지 기다리고, 기다린 시간은
-        # _js_retry 와 마찬가지로 선점 제한에서 빼지 않는다.
+        # '잠시만 기다려 주세요'에 머물러 칩이 안 뜨는 일이 있는데, 두 가지다.
+        # 느리게 뜨는 경우는 기다리면 되지만, 아예 멈춘 경우는 180초를 기다려도
+        # 안 풀렸다. 그래서 THEATER_RELOAD_SEC 마다 페이지를 다시 열고, 전체
+        # 상한은 render_timeout_sec 로 둔다. 기다린 시간은 _js_retry 와
+        # 마찬가지로 선점 제한에서 빼지 않는다.
         name = self._theater_needle()
         timeout = self.cfg.booking.render_timeout_sec
         start = time.time()
-        try:
-            self._find(self.sel["theater_picker"], timeout, name=name)
-        except BookingError as exc:
-            raise BookingError(
-                f"극장 '{name}' 칩이 {timeout:.0f}초 안에 안 보였습니다. 화면이 아직 뜨는 "
-                "중이거나, 이 Chrome 프로필의 즐겨찾는 극장에 등록돼 있지 않을 수 있습니다."
-            ) from exc
+        loads = 0
+        while True:
+            self.driver.get(self.sel["booking_page"])
+            loads += 1
+            time.sleep(2.0)
+            self._wait_queue()
+            left = timeout - (time.time() - start)
+            try:
+                self._find(
+                    self.sel["theater_picker"],
+                    max(1.0, min(self.THEATER_RELOAD_SEC, left)),
+                    name=name,
+                )
+                break
+            except BookingError as exc:
+                waited = time.time() - start
+                if waited >= timeout:
+                    raise BookingError(
+                        f"극장 '{name}' 칩이 {timeout:.0f}초 동안 페이지를 {loads}번 열어도 "
+                        "안 보였습니다. CGV 화면이 계속 로딩 중이거나, 이 Chrome 프로필의 "
+                        "즐겨찾는 극장에 등록돼 있지 않을 수 있습니다."
+                    ) from exc
+                print(
+                    f"      극장 칩이 {waited:.0f}초째 안 보여 페이지를 다시 엽니다",
+                    flush=True,
+                )
         elapsed = time.time() - start
-        if elapsed > 1.0:
-            print(f"      극장 칩: {elapsed:.1f}초 뒤 나타남", flush=True)
+        if elapsed > 3.0:
+            print(f"      극장 칩: {elapsed:.1f}초 뒤 나타남 (페이지 {loads}번 열음)", flush=True)
             if self.deadline:
                 self.deadline += elapsed
 
