@@ -210,9 +210,27 @@ class Booker:
         time.sleep(2.0)
         self._wait_queue()
 
-        self._click(
-            self.sel["theater_picker"], timeout=15, wait=3.0, name=self._theater_needle()
-        )
+        # 극장 칩도 날짜/회차/인원 버튼과 같은 지연을 겪는다. 예매 페이지가
+        # '잠시만 기다려 주세요'에 15초 넘게 머물러 칩이 안 뜬 채로 실패한 적이
+        # 있다. 같은 상한(render_timeout_sec)까지 기다리고, 기다린 시간은
+        # _js_retry 와 마찬가지로 선점 제한에서 빼지 않는다.
+        name = self._theater_needle()
+        timeout = self.cfg.booking.render_timeout_sec
+        start = time.time()
+        try:
+            self._find(self.sel["theater_picker"], timeout, name=name)
+        except BookingError as exc:
+            raise BookingError(
+                f"극장 '{name}' 칩이 {timeout:.0f}초 안에 안 보였습니다. 화면이 아직 뜨는 "
+                "중이거나, 이 Chrome 프로필의 즐겨찾는 극장에 등록돼 있지 않을 수 있습니다."
+            ) from exc
+        elapsed = time.time() - start
+        if elapsed > 1.0:
+            print(f"      극장 칩: {elapsed:.1f}초 뒤 나타남", flush=True)
+            if self.deadline:
+                self.deadline += elapsed
+
+        self._click(self.sel["theater_picker"], timeout=15, wait=3.0, name=name)
         self._wait_queue()
 
         self._click_date(showtime.date)
