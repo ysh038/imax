@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from datetime import datetime
 
 import yaml
 from dotenv import load_dotenv
@@ -127,6 +128,9 @@ class Config:
     # 지금부터 이 시간 안에 시작하는 회차는 아예 안 잡는다. 0이면 제한 없음.
     min_lead_hours: float
     only_dates: list[str]
+    # 주말이 아닌데 쉬는 날(휴가·공휴일), YYYYMMDD. 요일 규칙의 예외가 된다.
+    # 판정은 watcher.Watcher.matches 에 있다.
+    days_off: list[str]
     seats: Seats
     polling: Polling
     booking: Booking
@@ -168,6 +172,13 @@ class Config:
             raise ConfigError("seats.center_ratio 는 0 초과 1 이하여야 합니다 (1이면 제한 없음)")
         if self.min_lead_hours < 0:
             raise ConfigError("showtimes.min_lead_hours 는 0 이상이어야 합니다")
+        for d in self.days_off:
+            try:
+                datetime.strptime(d, "%Y%m%d")
+            except ValueError:
+                raise ConfigError(
+                    f"showtimes.days_off 의 '{d}' 는 날짜가 아닙니다 (예: 2026-12-29)"
+                ) from None
         if self.seats.min_row and not self.seats.min_row.isalpha():
             raise ConfigError("seats.min_row 는 열 이름이어야 합니다 (예: E)")
 
@@ -233,6 +244,7 @@ def load(path=CONFIG_PATH) -> Config:
         sunday_before_min=_minutes(st["sunday_before"]) if st.get("sunday_before") else None,
         min_lead_hours=float(st.get("min_lead_hours", 0)),
         only_dates=[str(x).replace("-", "") for x in (st.get("only_dates") or [])],
+        days_off=[str(x).replace("-", "") for x in (st.get("days_off") or [])],
         seats=Seats(
             count=int(s.get("count", 1)),
             min_count=int(s.get("min_count", 0) or s.get("count", 1)),

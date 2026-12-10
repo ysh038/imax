@@ -81,6 +81,7 @@ Entering Sleep 이 있으면 봇도 멈춘것
 | `showtimes.days` | 볼 요일. `fri, sat, sun` 이면 주말만 |
 | `showtimes.friday_after` | 금요일은 이 시각 이후만 (예: `21:00`). 토·일에는 적용 안 됨 |
 | `showtimes.sunday_before` | 일요일은 이 시각 이전만 (예: `18:00`). 다음날 출근을 감안한 컷오프. 금·토에는 적용 안 됨 |
+| `showtimes.days_off` | 주말이 아닌데 쉬는 날(휴가·공휴일) 목록. 그날은 `days`에 없어도 종일 보고, 그 전날 평일은 `friday_after` 이후만 본다. 쉬는 금요일에는 `friday_after`를, 다음 날이 쉬는 일요일에는 `sunday_before`를 적용하지 않는다 |
 | `showtimes.min_lead_hours` | 지금부터 이 시간 안에 시작하는 회차는 안 잡는다 (기본 `5`). `0`이면 제한 없음 |
 | `seats.prefer_rows` | 앞에 적은 행부터 우선 |
 | `polling.interval_sec` | `[하한, 상한]` 사이 랜덤. 1초 미만은 설정 단계에서 막는다 |

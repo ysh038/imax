@@ -60,6 +60,14 @@ class Watcher:
         except ValueError:
             return None
 
+    def _is_off(self, ymd: str) -> bool:
+        """주말이 아닌데 쉬는 날(showtimes.days_off)인지."""
+        return ymd in self.cfg.days_off
+
+    @staticmethod
+    def _next_day(ymd: str) -> str:
+        return (datetime.strptime(ymd, "%Y%m%d") + timedelta(days=1)).strftime("%Y%m%d")
+
     def _date_wanted(self, ymd: str) -> bool:
         """시간표 API를 칠 가치가 있는 날짜인지.
 
@@ -70,6 +78,9 @@ class Watcher:
         if wd is None:
             return True
         cfg = self.cfg
+        # 쉬는 날과 그 전날은 요일 제한의 예외다.
+        if self._is_off(ymd) or self._is_off(self._next_day(ymd)):
+            return True
         if cfg.days:
             return wd in cfg.days
         if cfg.weekdays_only:
@@ -100,14 +111,32 @@ class Watcher:
 
         wd = self._weekday(s.date)
         if wd is not None:
-            if cfg.days and wd not in cfg.days:
+            # 쉬는 날(휴가·공휴일)은 요일 규칙의 예외다. 기준은 두 가지뿐이다.
+            #   오늘 일하는가   -> 일하면 밤 회차만 (friday_after)
+            #   내일 일하는가   -> 일하면 늦은 회차는 뺀다 (sunday_before)
+            tomorrow = self._next_day(s.date)
+            off_today = self._is_off(s.date)
+            off_tomorrow = self._is_off(tomorrow)
+            work_today = wd < 5 and not off_today
+            work_tomorrow = (wd + 1) % 7 < 5 and not off_tomorrow
+
+            if cfg.days and wd not in cfg.days and not (off_today or off_tomorrow):
                 return False
             if cfg.weekdays_only and not cfg.days and wd >= 5:
                 return False
-            if wd == 4 and cfg.friday_after_min is not None and start < cfg.friday_after_min:
+            # 금요일, 그리고 쉬는 날 전날 평일: 퇴근하고 볼 수 있는 회차만.
+            # 금요일이 쉬는 날이면 낮 회차도 된다.
+            if (
+                work_today and (wd == 4 or off_tomorrow)
+                and cfg.friday_after_min is not None and start < cfg.friday_after_min
+            ):
                 return False
-            # 다음날 출근을 감안해 일요일은 이 시각 이전 회차만 본다.
-            if wd == 6 and cfg.sunday_before_min is not None and start >= cfg.sunday_before_min:
+            # 일요일, 그리고 다음 날 출근인 쉬는 날: 이 시각 이전 회차만.
+            # 월요일이 쉬는 날이면 일요일 밤도 된다.
+            if (
+                (wd == 6 or off_today) and work_tomorrow
+                and cfg.sunday_before_min is not None and start >= cfg.sunday_before_min
+            ):
                 return False
 
         return True
