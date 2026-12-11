@@ -91,7 +91,26 @@ def attach_driver(port: int = DEFAULT_PORT) -> webdriver.Chrome:
     _ensure_tab(port)
     options = Options()
     options.debugger_address = f"127.0.0.1:{port}"
-    return webdriver.Chrome(options=options)
+    driver = webdriver.Chrome(options=options)
+    keep_visible(driver)
+    return driver
+
+
+def keep_visible(driver: webdriver.Chrome) -> None:
+    """지금 탭을, 창이 가려져 있어도 '보이는 탭'으로 취급하게 한다.
+
+    Chrome 은 다른 창에 가려진 탭을 visibilityState=hidden 으로 돌린다. CGV 예매
+    페이지는 hidden 인 동안 극장 목록(searchHeaderSiteList)을 아예 요청하지 않고
+    '잠시만 기다려 주세요'에 머문다. 봇 창 위에 다른 창을 올려 두면 극장 칩이
+    몇 분을 기다려도 안 뜨던 원인이 이것이다.
+
+    설정은 탭마다 따로라서 탭을 바꾸면 다시 불러야 한다. 실패해도 예매를 막을
+    일은 아니라 조용히 넘어간다.
+    """
+    try:
+        driver.execute_cdp_cmd("Emulation.setFocusEmulationEnabled", {"enabled": True})
+    except Exception:
+        pass
 
 
 def start(port: int = DEFAULT_PORT, url: str = CGV_HOME) -> tuple[webdriver.Chrome, subprocess.Popen | None]:

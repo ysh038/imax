@@ -19,7 +19,7 @@ from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
 
 from . import queue, seatpick
-from .browser import CGV_HOME, screenshot
+from .browser import CGV_HOME, keep_visible, screenshot
 from .paths import REPO, SHOTS_DIR as SHOTS
 
 SELECTORS_PATH = REPO / "selectors.yaml"
@@ -221,6 +221,7 @@ class Booker:
         start = time.time()
         loads = 0
         while True:
+            keep_visible(self.driver)
             self.driver.get(self.sel["booking_page"])
             loads += 1
             time.sleep(2.0)
@@ -787,6 +788,7 @@ class Booker:
             for handle in self.driver.window_handles:
                 self.driver.switch_to.window(handle)
                 if marker in self.driver.current_url:
+                    keep_visible(self.driver)
                     return
             time.sleep(0.5)
         raise BookingError("토스 결제창이 열리지 않았습니다")
