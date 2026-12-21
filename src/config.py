@@ -60,6 +60,8 @@ class Seats:
     adjacent: bool = True
     # 필수 조건. 못 맞추면 자리가 나도 예매하지 않는다.
     min_row: str = ""
+    # 이 열까지만. 너무 뒤쪽 열을 거른다. 비우면 제한 없음.
+    max_row: str = ""
     center_ratio: float = 1.0
     # 선호 조건. 통과한 자리들 사이의 순위만 정한다.
     prefer_rows: list[str] = field(default_factory=list)
@@ -181,6 +183,12 @@ class Config:
                 ) from None
         if self.seats.min_row and not self.seats.min_row.isalpha():
             raise ConfigError("seats.min_row 는 열 이름이어야 합니다 (예: E)")
+        if self.seats.max_row and not self.seats.max_row.isalpha():
+            raise ConfigError("seats.max_row 는 열 이름이어야 합니다 (예: K)")
+        if self.seats.min_row and self.seats.max_row:
+            order = lambda r: (len(r), r)
+            if order(self.seats.max_row) < order(self.seats.min_row):
+                raise ConfigError("seats.max_row 가 min_row 보다 앞 열입니다")
 
     def require_payment_ready(self) -> None:
         """실제로 결제까지 갈 때만 확인한다. --list, --dry-run 에는 필요 없다."""
@@ -250,6 +258,7 @@ def load(path=CONFIG_PATH) -> Config:
             min_count=int(s.get("min_count", 0) or s.get("count", 1)),
             adjacent=bool(s.get("adjacent", True)),
             min_row=str(s.get("min_row", "") or "").strip().upper(),
+            max_row=str(s.get("max_row", "") or "").strip().upper(),
             center_ratio=float(s.get("center_ratio", 1.0)),
             prefer_rows=[str(r).upper() for r in (s.get("prefer_rows") or [])],
             avoid_rows=[str(r).upper() for r in (s.get("avoid_rows") or [])],

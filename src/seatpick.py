@@ -5,7 +5,7 @@
 나오는 일이 반복된다. 그래서 판정과 선택을 여기 한 곳에 모아 둔다.
 
 조건에는 두 종류가 있다.
-  - 필수: 못 맞추면 아예 예매하지 않는다 (min_row, center_ratio)
+  - 필수: 못 맞추면 아예 예매하지 않는다 (min_row, max_row, center_ratio)
   - 선호: 맞는 것들 중에서 순위를 매길 뿐이다 (prefer_rows, prefer_center)
 """
 
@@ -61,6 +61,11 @@ def eligible(seats: list[Seat], cfg) -> list[Seat]:
     if cfg.min_row:
         floor = row_key(cfg.min_row)
         pool = [s for s in pool if row_key(s.row) >= floor]
+
+    max_row = getattr(cfg, "max_row", "")
+    if max_row:
+        ceiling = row_key(max_row)
+        pool = [s for s in pool if row_key(s.row) <= ceiling]
 
     if cfg.avoid_rows:
         avoid = {r.upper() for r in cfg.avoid_rows}

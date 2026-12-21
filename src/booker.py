@@ -444,8 +444,13 @@ class Booker:
     def _seat_rule_text(self) -> str:
         cfg = self.cfg.seats
         parts = []
-        if cfg.min_row:
+        max_row = getattr(cfg, "max_row", "")
+        if cfg.min_row and max_row:
+            parts.append(f"{cfg.min_row}~{max_row}열")
+        elif cfg.min_row:
             parts.append(f"{cfg.min_row}열 이후")
+        elif max_row:
+            parts.append(f"{max_row}열까지")
         if cfg.center_ratio < 1.0:
             parts.append(f"가운데 {cfg.center_ratio:.0%}")
         if cfg.adjacent:
